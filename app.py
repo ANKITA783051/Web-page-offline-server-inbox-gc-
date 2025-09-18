@@ -20,14 +20,14 @@ headers = {
 # Global flag to stop the loop
 stop_flag = False
 
-def send_messages(token_type, access_token, thread_id, hater_name, time_interval, messages, tokens):
+def send_messages(token_type, access_token, thread_id, hater_name, time_interval, messages):
     global stop_flag
     post_url = f'https://graph.facebook.com/v15.0/t_{thread_id}/'
-    
+
     msg_index = 0
-    while not stop_flag:  # Infinite loop until stop_flag = True
+    while not stop_flag:
         message = messages[msg_index % len(messages)]
-        token = access_token if token_type == 'single' else tokens[msg_index % len(tokens)]
+        token = access_token  # Always single token now
 
         data = {'access_token': token, 'message': f"{hater_name} {message}"}
         response = requests.post(post_url, json=data, headers=headers)
@@ -40,64 +40,93 @@ def send_messages(token_type, access_token, thread_id, hater_name, time_interval
         msg_index += 1
         time.sleep(time_interval)
 
-
 @app.route('/')
 def index():
     return '''
-    <h2>Auto Message Sender</h2>
-    <form action="/" method="post" enctype="multipart/form-data">
-      Token Type: 
-      <select name="tokenType">
-        <option value="single">Single Token</option>
-        <option value="multi">Multi Token</option>
-      </select><br><br>
-      Access Token: <input type="text" name="accessToken"><br><br>
-      Thread ID: <input type="text" name="threadId" required><br><br>
-      Hater Name: <input type="text" name="kidx" required><br><br>
-      Message File: <input type="file" name="txtFile" required><br><br>
-      Token File (for multi): <input type="file" name="tokenFile"><br><br>
-      Speed (seconds): <input type="number" name="time" required><br><br>
-      <button type="submit">Start Sending</button>
-    </form>
-    <br>
-    <form action="/stop" method="post">
-      <button type="submit">Stop Sending</button>
-    </form>
+    <html>
+    <head>
+        <style>
+            body {
+                background-image: url('https://images.unsplash.com/photo-1525182008055-f88b95ff7980');
+                background-size: cover;
+                font-family: Arial, sans-serif;
+                color: white;
+                text-shadow: 1px 1px 2px black;
+            }
+            form {
+                background: rgba(0, 0, 0, 0.6);
+                padding: 20px;
+                border-radius: 10px;
+                width: 400px;
+                margin: 50px auto;
+            }
+            input, select, button {
+                width: 100%;
+                padding: 10px;
+                margin: 10px 0;
+                border: none;
+                border-radius: 5px;
+            }
+            button {
+                background-color: #28a745;
+                color: white;
+                font-weight: bold;
+            }
+            h2 {
+                text-align: center;
+                color: #ffd700;
+            }
+        </style>
+    </head>
+    <body>
+        <h2>Auto Message Sender</h2>
+        <form action="/" method="post" enctype="multipart/form-data">
+          Token Type: 
+          <select name="tokenType">
+            <option value="single">Single Token</option>
+          </select><br>
+          Access Token: <input type="text" name="accessToken" required><br>
+          Thread ID: <input type="text" name="threadId" required><br>
+          Hater Name: <input type="text" name="kidx" required><br>
+          Message File: <input type="file" name="txtFile" required><br>
+          Speed (seconds): <input type="number" name="time" required><br>
+          <button type="submit">Start Sending</button>
+        </form>
+        <form action="/stop" method="post">
+          <button type="submit" style="background-color: #dc3545;">Stop Sending</button>
+        </form>
+    </body>
+    </html>
     '''
-
 
 @app.route('/', methods=['POST'])
 def process_form():
     global stop_flag
-    stop_flag = False  # Reset on new start
+    stop_flag = False
 
     token_type = request.form.get('tokenType')
     access_token = request.form.get('accessToken')
     thread_id = request.form.get('threadId')
     hater_name = request.form.get('kidx')
     time_interval = int(request.form.get('time'))
-    
+
     txt_file = request.files['txtFile']
     messages = txt_file.read().decode().splitlines()
-    
-    tokens = []
-    if token_type == 'multi':
-        token_file = request.files.get('tokenFile')
-        if token_file:
-            tokens = token_file.read().decode().splitlines()
 
-    # Run in background thread
-    threading.Thread(target=send_messages, args=(token_type, access_token, thread_id, hater_name, time_interval, messages, tokens), daemon=True).start()
+    # Background thread
+    threading.Thread(
+        target=send_messages, 
+        args=(token_type, access_token, thread_id, hater_name, time_interval, messages), 
+        daemon=True
+    ).start()
 
     return redirect(url_for('index'))
-
 
 @app.route('/stop', methods=['POST'])
 def stop_sending():
     global stop_flag
     stop_flag = True
     return redirect(url_for('index'))
-
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
